@@ -1,0 +1,186 @@
+\documentclass[acmsmall,nonacm,screen]{acmart}
+
+\settopmatter{printacmref=false, printccs=false, printfolios=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+
+\usepackage{listings}
+\usepackage{xspace}
+
+\input{coq-listings}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  frame=single,
+  xleftmargin=0.25em,
+  xrightmargin=0.25em,
+  aboveskip=0.35em,
+  belowskip=0.35em
+}
+
+\IfFileExists{generated/results.tex}
+  {\input{generated/results.tex}}
+  {\input{write_up/generated/results.tex}}
+
+\newcommand{\coqelpi}{\texttt{coq-elpi}\xspace}
+
+\title{Certified JSON Derivers for Rocq}
+
+\author{Will Thomas}
+\affiliation{%
+  \institution{University of Kansas}
+  \city{Lawrence}
+  \country{USA}}
+\email{30wthomas@ku.edu}
+
+\begin{document}
+
+\begin{abstract}
+  Verified Rocq components often communicate through ordinary formats after
+  extraction.  When two verified components exchange a value through ad hoc JSON
+  encoders and decoders, the components can be correct while the pipeline fails
+  because the boundary code changes, drops, or misreads the value.
+  This paper presents \texttt{rocq-json}, an ELPI-based deriver that generates
+  JSON encoders, decoders, and Rocq-checked round-trip proofs for ordinary
+  inductive and record types.  We present the concrete contract the tool
+  provides and the performance profile of the generated serializers.
+\end{abstract}
+
+\maketitle
+
+\section{Motivation}
+
+Consider a small verified pipeline with two extracted Rocq
+components~\cite{rocqDevs:2025:rocq_9.0.0}.  The first component produces a
+structured value: for example a counterexample trace, an event log summary, or a
+certificate for a second checker.  The second component consumes that value and
+has its own Rocq proof about what it does with well-formed inputs.  If the two
+components are connected by hand-written JSON serialization code, the verified
+parts are no longer the whole story.  An encoder can omit a constructor
+argument, choose a different field name, or encode a constructor differently
+from what the decoder expects.  The result is a pipeline that can fail, or worse
+consume a different value, even though both Rocq components are internally
+correct.
+
+\texttt{rocq-json} provides exactly the missing boundary contract for this
+producer-to-consumer case.  Instead of separately maintaining an ad hoc encoder
+and decoder, the user derives them from the Rocq declaration together with a
+checked \texttt{Jsonifiable} instance:
+
+\begin{lstlisting}[language=Coq]
+Class Jsonifiable (A : Type) := {
+  to_JSON   : A -> JSON;
+  from_JSON : JSON -> Result A string;
+  canonical_jsonification : forall a, from_JSON (to_JSON a) = res a
+}.
+\end{lstlisting}
+
+The theorem says that any Rocq value sent through the generated encoder is
+recovered by the generated decoder.  It rules out the class of bugs where the
+tool boundary itself loses or changes the value.
+
+\section{Tool}
+
+The user-facing interface is intentionally small: define a datatype and invoke
+the existing \coqelpi derive framework.  For example, a component that emits
+roles for a downstream authorization checker can make the JSON boundary checked
+with one command:
+
+\begin{lstlisting}[language=Coq]
+Inductive UserRole : Type :=
+| Admin | Guest | Moderator (level : nat)
+| StandardUser (id : nat) (username : string).
+
+Elpi derive.jsonifiable UserRole.
+
+Example moderator_json :
+  to_JSON (Moderator 2) =
+    JSON_Object [("Moderator", JSON_Object [("level", JSON_Nat 2)])] := eq_refl.
+\end{lstlisting}
+
+A successful command registers an instance containing an encoder, decoder, and
+proof.  A failed command leaves the environment unchanged and reports the first
+recognized unsupported shape.  In the example, nullary roles become JSON
+strings, and field-bearing roles become singleton objects tagged by constructor
+name with a nested object for their fields.
+
+The implementation uses \coqelpi~\cite{Tassi:2025:ELPI} to inspect declarations
+and construct Rocq terms for the encoder, decoder, proof, and final typeclass
+instance.  Rocq checks those generated terms before they enter the development.
+The metaprogram can fail or choose an inconvenient representation, but it cannot
+by itself establish a false round-trip theorem.
+
+Records use projection names as object keys.  Parameterized datatypes receive
+instance arguments for their parameters, so generated serializers compose with
+primitive, container, and user-defined serializers.
+
+% The surrounding ecosystem explains the scope.  MetaCoq provides a richer route
+% to verified metaprogramming~\cite{Sozeau:2020:Metacoq}; SerAPI serializes Rocq's
+% own syntax and protocol data~\cite{GallegoArias:2016:SerAPI}; Lean and OCaml
+% have practical JSON derivation tools~\cite{moura2015lean,Lean4Json,PpxYojsonConv}.
+% \texttt{rocq-json} is narrower: it derives executable JSON boundary code for
+% user data together with the source-level theorem relating the encoder and
+% decoder.
+
+\section{Evaluation}
+
+The broad library scan is useful mainly as context: after excluding declarations
+that are not closed inputs and deliberate non-targets such as \texttt{Prop},
+functions, sorts, and coinductive types, the run derives
+\JsonifiableProbeSuccesses{} of \JsonifiableTargetFragment{} target-fragment
+inputs (\JsonifiableTargetCoverage{}).  The remaining gaps are dependent fields,
+indexed families, and proof-bearing computational wrappers.  The more
+interesting question is whether successful derivations
+are quick and whether the extracted code is plausible.
+
+\begin{table}[ht]
+  \caption{Derivation and extracted-code speed results.}
+  \label{tab:speed}
+  \small
+  \begin{minipage}[t]{0.36\textwidth}
+    \begin{center}
+      \begin{tabular}{lr}
+        \toprule
+        Metric                 & Value                                      \\
+        \midrule
+        Successful derivations & \JsonifiableTimedDerivations               \\
+        Full benchmark         & \JsonifiableBenchmarkWallSeconds{} s       \\
+        Derivation sum         & \JsonifiableDerivationSumSeconds{} s       \\
+        Mean                   & \JsonifiableDerivationMeanSeconds{} s      \\
+        Median                 & \JsonifiableDerivationMedianSeconds{} s    \\
+        90th percentile        & \JsonifiableDerivationPNineZeroSeconds{} s \\
+        Max                    & \JsonifiableDerivationMaxSeconds{} s       \\
+        \bottomrule
+      \end{tabular}
+
+    \end{center}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.60\textwidth}
+    \begin{center}
+      \begin{tabular}{lrrr}
+        \toprule
+        Shape & Generated & Handwritten & Change \\
+        \midrule
+        \JsonifiableExtractionComparisonRows
+        \bottomrule
+      \end{tabular}
+    \end{center}
+  \end{minipage}
+\end{table}
+
+Table~\ref{tab:speed} shows that derivation is fast enough for interactive use;
+the slowest case is \texttt{byte}, a 256-constructor enumeration.  It also
+compares generated definitions with handwritten Rocq serializers extracted
+through the same pipeline.  The generated code is within 2.0\% on the large
+enumeration and faster on the other measured shapes, including the
+\texttt{UserRole} example.  The point is not optimal JSON performance; it is
+that a checked deriver removes an ad hoc serialization boundary without imposing
+an obvious extraction-time penalty.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{bib/sldg}
+
+\end{document}
