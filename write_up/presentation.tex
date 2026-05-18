@@ -107,15 +107,15 @@ recognized unsupported shape.  In the example, nullary roles become JSON
 strings, and field-bearing roles become singleton objects tagged by constructor
 name with a nested object for their fields.
 
+Records use projection names as object keys.  Parameterized datatypes receive
+typeclass instance arguments for their parameters, so generated serializers compose
+with primitive, container, and user-defined serializers.
+
 The implementation uses \coqelpi~\cite{Tassi:2025:ELPI} to inspect declarations
 and construct Rocq terms for the encoder, decoder, proof, and final typeclass
 instance.  Rocq checks those generated terms before they enter the development.
 The metaprogram can fail or choose an inconvenient representation, but it cannot
 by itself establish a false round-trip theorem.
-
-Records use projection names as object keys.  Parameterized datatypes receive
-instance arguments for their parameters, so generated serializers compose with
-primitive, container, and user-defined serializers.
 
 % The surrounding ecosystem explains the scope.  MetaCoq provides a richer route
 % to verified metaprogramming~\cite{Sozeau:2020:Metacoq}; SerAPI serializes Rocq's
@@ -127,7 +127,7 @@ primitive, container, and user-defined serializers.
 
 \section{Evaluation}
 
-The broad library scan is useful mainly as context: after excluding declarations
+The standard library \texttt{Stdlib} scan is useful mainly as context: after excluding declarations
 that are not closed inputs and deliberate non-targets such as \texttt{Prop},
 functions, sorts, and coinductive types, the run derives
 \JsonifiableProbeSuccesses{} of \JsonifiableTargetFragment{} target-fragment
@@ -140,7 +140,7 @@ are quick and whether the extracted code is plausible.
   \caption{Derivation and extracted-code speed results.}
   \label{tab:speed}
   \small
-  \begin{minipage}[t]{0.36\textwidth}
+  \begin{minipage}[t]{0.32\textwidth}
     \begin{center}
       \begin{tabular}{lr}
         \toprule
@@ -158,11 +158,11 @@ are quick and whether the extracted code is plausible.
 
     \end{center}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.60\textwidth}
+  \begin{minipage}[t]{0.65\textwidth}
     \begin{center}
       \begin{tabular}{lrrr}
         \toprule
-        Shape & Generated & Handwritten & Change \\
+        Shape & Runtime Derived (s) & Handwritten (s) & Change \\
         \midrule
         \JsonifiableExtractionComparisonRows
         \bottomrule
