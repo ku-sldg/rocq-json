@@ -55,6 +55,10 @@ Primitive and library instances can choose representation-specific encodings.
 For example, \texttt{nat} is encoded as a JSON number rather than as the unary
 constructor structure of Rocq natural numbers.
 
+Generated decoders are specified for the canonical field order produced by the
+corresponding generated encoder.  They are not intended to accept every
+permutation of an object with the same field-name keys.
+
 \subsection{Generated Artifacts}
 
 For a declaration \texttt{T}, a successful command

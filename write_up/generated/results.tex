@@ -13,12 +13,12 @@
 \newcommand{\JsonifiableDependentProofLimitations}{72}
 \newcommand{\JsonifiableTargetCoverage}{53\%}
 \newcommand{\JsonifiableTimedDerivations}{81}
-\newcommand{\JsonifiableBenchmarkWallSeconds}{5.26}
-\newcommand{\JsonifiableDerivationSumSeconds}{4.34}
-\newcommand{\JsonifiableDerivationMeanSeconds}{0.054}
-\newcommand{\JsonifiableDerivationMedianSeconds}{0.033}
-\newcommand{\JsonifiableDerivationPNineZeroSeconds}{0.101}
-\newcommand{\JsonifiableDerivationMaxSeconds}{0.500}
+\newcommand{\JsonifiableBenchmarkWallSeconds}{5.99}
+\newcommand{\JsonifiableDerivationSumSeconds}{4.93}
+\newcommand{\JsonifiableDerivationMeanSeconds}{0.061}
+\newcommand{\JsonifiableDerivationMedianSeconds}{0.035}
+\newcommand{\JsonifiableDerivationPNineZeroSeconds}{0.126}
+\newcommand{\JsonifiableDerivationMaxSeconds}{0.642}
 \newcommand{\JsonifiableSuccessInductives}{50}
 \newcommand{\JsonifiableSuccessVariants}{17}
 \newcommand{\JsonifiableSuccessRecords}{14}
@@ -43,14 +43,14 @@ module-type-scope & 7 & The declaration appears in a module type/signature, whic
 }
 
 \newcommand{\JsonifiableSlowestRows}{%
-Corelib.Init.Byte.byte & Inductive & 0.500 \\
-Stdlib.micromega.ZMicromega.ZArithProof & Inductive & 0.190 \\
-Stdlib.rtauto.Rtauto.proof & Inductive & 0.180 \\
-Stdlib.btauto.Reflect.formula & Inductive & 0.178 \\
-Stdlib.micromega.RingMicromega.Psatz & Inductive & 0.139 \\
-Corelib.Floats.FloatClass.float\_class & Variant & 0.136 \\
-Stdlib.setoid\_ring.Field\_theory.FExpr & Inductive & 0.120 \\
-Stdlib.Sorting.Heap.Tree & Inductive & 0.118 \\
+Corelib.Init.Byte.byte & Inductive & 0.642 \\
+Corelib.Floats.FloatClass.float\_class & Variant & 0.241 \\
+Stdlib.rtauto.Rtauto.proof & Inductive & 0.201 \\
+Stdlib.btauto.Reflect.formula & Inductive & 0.186 \\
+Stdlib.micromega.ZMicromega.ZArithProof & Inductive & 0.174 \\
+Stdlib.micromega.RingMicromega.Psatz & Inductive & 0.145 \\
+Stdlib.Sorting.Heap.Tree & Inductive & 0.132 \\
+Corelib.Floats.PrimFloat.float\_comparison & Variant & 0.128 \\
 }
 
 \newcommand{\JsonifiableFailureExampleRows}{%
@@ -64,10 +64,10 @@ coinductive-not-supported & 1 & Stdlib.Streams.Streams.Stream & The declaration 
 }
 
 \newcommand{\JsonifiableExtractionComparisonRows}{%
-enum256 & 43.917 & 43.052 & +2.0\% \\
-point2d & 1.066 & 1.170 & -8.9\% \\
-userrole & 1.790 & 2.648 & -32.4\% \\
-serverconfig & 0.635 & 1.525 & -58.4\% \\
-instruction & 1.733 & 2.666 & -35.0\% \\
-bintree & 3.321 & 5.301 & -37.3\% \\
+enum256 & 45.369 & 45.917 & -1.2\% \\
+point2d & 1.126 & 1.217 & -7.5\% \\
+userrole & 2.022 & 2.850 & -29.1\% \\
+serverconfig & 0.694 & 1.713 & -59.5\% \\
+instruction & 1.854 & 2.753 & -32.6\% \\
+bintree & 3.544 & 5.596 & -36.7\% \\
 }

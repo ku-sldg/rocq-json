@@ -82,11 +82,11 @@ tools is mediated by unchecked boundary code.
 
 \texttt{rocq-json} is aimed at this common tool-integration layer rather than at
 JSON as a data format in isolation.  Verification tools often have highly
-structured internal datatypes and ordinary external workflows: they read
+structured internal datatypes and conventional external workflows: they read
 configuration files, hand results to scripts, archive traces for later
 inspection, or compose with independently developed checkers.  Those workflows
-are attractive precisely because JSON is mundane and well-supported outside the
-proof assistant.  The risk is that the mundane layer becomes the place where a
+are attractive precisely because JSON is widely supported outside the proof
+assistant.  The risk is that this conventional layer becomes the place where a
 verified value is silently reshaped by unverified code.  A deriver that produces
 both executable serializers and a checked theorem makes this boundary explicit
 and repeatable for every datatype it supports.
@@ -110,12 +110,13 @@ engineering tool: it extends the checked trust perimeter
 of extracted Rocq components to the JSON boundary while keeping the generated
 code suitable for extraction.
 
-The substantially new combination is: ELPI inspection of Rocq declarations,
-generated encoders and decoders, typeclass parameters for nested serializable
-fields, automatic proof construction for the round-trip theorem, and a
-widely applicable tool for easy and correct automated derivation.  The
-tool is available as the \texttt{rocq-json} opam package; the development
-repository and artifact are at \url{https://github.com/ku-sldg/rocq-json}.
+The main contribution is the combination of ELPI inspection of Rocq
+declarations, generated encoders and decoders, typeclass-parameterized
+composition with existing serializers, automatic proof construction for the
+round-trip theorem, and a reproducible evaluation of applicability and
+extracted-code performance.  The tool is available as the
+\texttt{rocq-json} opam package; the development repository and artifact are at
+\url{https://github.com/ku-sldg/rocq-json}.
 
 \section{Tool Interface and Design}
 
@@ -124,7 +125,10 @@ algebraic datatype, parameterized container, or record, the user invokes the
 deriver and receives a registered typeclass instance.  Nullary constructors are
 encoded as JSON strings.  Constructors with arguments are encoded as singleton
 JSON objects keyed by constructor name, with named fields in the nested object.
-Records are encoded as JSON objects keyed by projection names.
+Records are encoded as JSON objects keyed by projection names.  For
+field-bearing constructors and records, the generated decoder recognizes the
+canonical field order emitted by the encoder; it does not claim a
+permutation-insensitive object grammar.
 Appendix~\ref{app:quickstart} gives an install-and-use guide, and
 Appendix~\ref{app:reference} summarizes the supported fragment and encoding
 conventions.
@@ -196,9 +200,10 @@ stable tool latency and scaling.
 The design separates two trust questions.  The ELPI code finds declaration
 structure and proposes Rocq terms; Rocq accepts or rejects those terms.  A bug in
 the deriver may make a command fail, generate inefficient code, or choose an
-inconvenient representation, but it does not by itself prove a false round-trip
-theorem.  Metaprogramming improves coverage and ergonomics, while the kernel
-checks the artifacts that enter the development.
+inconvenient representation, but, under the usual trust in Rocq's kernel, it
+does not by itself prove a false round-trip theorem.  Metaprogramming improves
+coverage and ergonomics, while the kernel checks the artifacts that enter the
+development.
 
 \section{Evaluation}
 \label{sec:evaluation}
@@ -225,7 +230,7 @@ categories, and benchmark code.
     Metric                          & Count                                                                                                  \\
     \midrule
     Discovered source declarations  & \JsonifiableDiscovered         & Successful target derivations & \JsonifiableProbeSuccesses            \\
-    Not closed deriver inputs       & \JsonifiableSkipped            & Current limitations           & \JsonifiableDependentProofLimitations \\
+    Non-closed deriver inputs       & \JsonifiableSkipped            & Current limitations           & \JsonifiableDependentProofLimitations \\
     Deliberate semantic non-targets & \JsonifiableSemanticNonTargets & Timeouts                      & \JsonifiableProbeTimeouts             \\
     Well-defined target inputs      & \JsonifiableTargetFragment                                                                             \\
     \bottomrule
@@ -234,7 +239,7 @@ categories, and benchmark code.
 
 Table~\ref{tab:applicability} separates applicability from diagnostics.  The
 raw artifact log contains every scanner candidate and every rejected probe, but
-the correct denominator for tool applicability is not all closed declarations in
+the useful denominator for tool applicability is not all closed declarations in
 Corelib/Stdlib.  Propositions, arbitrary functions, sort-valued fields, and
 coinductive data are deliberate semantic non-targets for generic runtime JSON
 serialization, while declarations inside functors or signatures are not closed
@@ -286,8 +291,9 @@ declaration should have a generic JSON encoding.  Many declarations are logical,
 type-level, functional, or infinite in ways that do not correspond to ordinary
 runtime data.  The useful evidence is instead that the tool can be run
 systematically over standard libraries, unsupported inputs are visible and
-classified, successful derivations remain fast, and extracted code does not pay
-an obvious price for carrying a checked source-level contract.
+classified, successful derivations remain fast, and the extracted benchmarks do
+not show an obvious performance penalty for carrying a checked source-level
+contract.
 
 \section{Related Work and Limitations}
 
@@ -303,9 +309,9 @@ generates two programs and a theorem relating them.
 This work is distinct from Rocq/JSON infrastructure such as
 SerAPI~\cite{GallegoArias:2016:SerAPI}.  SerAPI serializes Rocq's own syntax and
 protocol data for external clients, while \texttt{rocq-json} derives certified
-JSON instances for user-defined Rocq data.  Lean's JSON support and typeclass-based
-derivation facilities~\cite{moura2015lean,Lean4Json} and OCaml libraries such
-as \texttt{ppx\_yojson\_conv}~\cite{PpxYojsonConv} support practical
+JSON instances for user-defined Rocq data.  Lean's JSON support and
+typeclass-based derivation facilities~\cite{moura2015lean,Lean4Json} and OCaml
+libraries such as \texttt{ppx\_yojson\_conv}~\cite{PpxYojsonConv} support practical
 serialization workflows, but they do not normally produce a source-level
 theorem enforcing semantics on the decoder and encoder.
 
@@ -324,8 +330,9 @@ user-supplied proof reconstruction where extraction erases evidence.
 components can be treated as part of the formal artifact.  Its ELPI deriver
 generates executable encoders and decoders together with Rocq-checked
 round-trip proofs, applies across a meaningful standard-library fragment, and
-extracts to competitive code on representative examples.  This moves an
-ordinary integration layer back inside the checked assurance boundary.
+extracts without broad regressions against handwritten Rocq baselines on
+representative examples.  This moves an ordinary integration layer back inside
+the checked assurance boundary.
 
 \bibliographystyle{splncs04}
 \bibliography{bib/sldg}
