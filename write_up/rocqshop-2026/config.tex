@@ -1,0 +1,95 @@
+% Visual configuration adapted from the doctoral symposium presentation.
+
+\definecolor{deepnavy}{RGB}{29,29,98}
+\definecolor{royalband}{RGB}{55,57,187}
+\definecolor{ink}{RGB}{28,30,38}
+\definecolor{muted}{RGB}{92,98,112}
+\definecolor{softgray}{RGB}{244,245,248}
+\definecolor{good}{RGB}{24,132,91}
+\definecolor{goodlight}{RGB}{228,246,238}
+\definecolor{warn}{RGB}{209,132,16}
+\definecolor{warnlight}{RGB}{255,244,218}
+\definecolor{bad}{RGB}{190,55,62}
+\definecolor{badlight}{RGB}{252,232,234}
+\definecolor{boundary}{RGB}{16,132,167}
+
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=deepnavy}
+\setbeamercolor{palette primary}{fg=white,bg=deepnavy}
+\setbeamercolor{palette secondary}{fg=white,bg=royalband}
+\setbeamercolor{palette tertiary}{fg=white,bg=deepnavy}
+\setbeamercolor{palette quaternary}{fg=white,bg=deepnavy}
+\setbeamercolor{section in head/foot}{fg=white,bg=deepnavy}
+\setbeamercolor{subsection in head/foot}{fg=white,bg=deepnavy}
+\setbeamercolor{frametitle}{fg=white,bg=royalband}
+\setbeamercolor{title}{fg=white,bg=royalband}
+\setbeamercolor{author in head/foot}{fg=white,bg=deepnavy}
+\setbeamercolor{title in head/foot}{fg=white,bg=deepnavy}
+\setbeamercolor{date in head/foot}{fg=white,bg=deepnavy}
+\setbeamercolor{block title}{fg=white,bg=deepnavy}
+\setbeamercolor{block body}{fg=ink,bg=softgray}
+\setbeamercolor{block title alerted}{fg=white,bg=bad}
+\setbeamercolor{block body alerted}{fg=ink,bg=badlight}
+\setbeamercolor{block title example}{fg=white,bg=good}
+\setbeamercolor{block body example}{fg=ink,bg=goodlight}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{itemize item}[circle]
+\setbeamertemplate{itemize subitem}[circle]
+\setbeamertemplate{enumerate item}[circle]
+\setbeamerfont{frametitle}{size=\large}
+\setbeamerfont{footline}{size=\tiny}
+\setlength{\leftmarginii}{1em}
+
+\addtobeamertemplate{note page}{}{\thispdfpagelabel{notes:\insertframenumber}}
+
+\makeatletter
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.25\paperwidth,ht=2.25ex,dp=1ex,center]{author in head/foot}%
+      \usebeamerfont{author in head/foot}\insertshortauthor\expandafter\ifblank\expandafter{\beamer@shortinstitute}{}{~~(\insertshortinstitute)}
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.50\paperwidth,ht=2.25ex,dp=1ex,center]{title in head/foot}%
+      \usebeamerfont{title in head/foot}\insertshorttitle
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.25\paperwidth,ht=2.25ex,dp=1ex,right]{date in head/foot}%
+      \usebeamerfont{date in head/foot}\insertshortdate{}\hfill
+      \insertframenumber{} / \inserttotalframenumber\hspace*{1.5ex}
+    \end{beamercolorbox}}%
+  \vskip0pt%
+}
+\makeatother
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=none,
+  backgroundcolor=\color{softgray},
+  aboveskip=0.35em,
+  belowskip=0.35em,
+  xleftmargin=0.45em,
+  xrightmargin=0.45em
+}
+
+\newcommand{\project}{\texttt{rocq-json}\xspace}
+\newcommand{\measurable}{\texttt{measurable\_systems}\xspace}
+\newcommand{\jsonast}{\texttt{JSON} AST\xspace}
+\newcommand{\yesmark}{\textcolor{good}{\ensuremath{\checkmark}}}
+\newcommand{\nomark}{\textcolor{bad}{\ensuremath{\times}}}
+\newcommand{\partialmark}{\textcolor{warn}{\ensuremath{\triangle}}}
+\newcommand{\sourceurl}{https://github.com/ku-sldg/rocq-json}
+
+\tikzset{
+  flow/.style={draw=deepnavy,rounded corners=2pt,thick,align=center,fill=white,minimum height=0.78cm},
+  checked/.style={flow,draw=good,fill=goodlight},
+  unchecked/.style={flow,draw=bad,fill=badlight,dashed},
+  future/.style={flow,draw=warn,fill=warnlight,dashed},
+  flowarrow/.style={-{Stealth[length=2.2mm]},thick,draw=deepnavy},
+  softarrow/.style={-{Stealth[length=2mm]},semithick,draw=muted}
+}
+

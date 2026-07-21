@@ -1,0 +1,974 @@
+\documentclass[compress]{beamer}
+
+\usetheme{Madrid}
+\useoutertheme[subsection=false]{miniframes}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,fit,positioning,shapes.geometric}
+\usepackage{xspace}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{appendixnumberbeamer}
+\usepackage{qrcode}
+\usepackage{url}
+
+\IfFileExists{../coq-listings.tex}
+  {\input{../coq-listings}}
+  {\input{write_up/coq-listings}}
+\IfFileExists{../generated/results.tex}
+  {\input{../generated/results}}
+  {\input{write_up/generated/results}}
+\input{config}
+
+\hypersetup{colorlinks=true,urlcolor=boundary,linkcolor=deepnavy,citecolor=deepnavy}
+\renewcommand\UrlFont{\color{boundary}\ttfamily\scriptsize}
+\setbeameroption{hide notes}
+
+\title[Certified JSON Derivers]{Certified JSON Derivers with ELPI}
+\subtitle{What is checked, what remains open, and what we learned}
+\author[Will Thomas]{Will Thomas}
+\institute[KU]{University of Kansas}
+\date{25 July 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+  \vspace{-0.45cm}
+  \begin{center}
+    \scriptsize\textcolor{muted}{Informal work-in-progress report for Rocqshop 2026}\\[0.25em]
+    \href{https://github.com/ku-sldg/rocq-json}{\texttt{github.com/ku-sldg/rocq-json}}
+  \end{center}
+\end{frame}
+\note{
+  Thank the organizers and immediately frame this as an engineering report, not
+  a claim that every JSON boundary is now verified. The title is the accepted
+  title; the next slide narrows it precisely.
+}
+
+\section[Motivation]{Motivation \& Scope}
+
+\begin{frame}{What Does ``Certified'' Mean Here?}
+  \begin{exampleblock}{The core claim}
+    For a supported Rocq datatype, the deriver automatically constructs
+    \[
+      A \xrightarrow{\;\texttt{to\_JSON}\;} \texttt{JSON}
+        \xrightarrow{\;\texttt{from\_JSON}\;} \texttt{Result}\ A\ \texttt{string}
+    \]
+    together with a one-sided round-trip theorem, checked by Rocq relative to
+    the current global context.
+  \end{exampleblock}
+
+  \begin{alertblock}{Not the claim---especially in the accepted snapshot}
+    \begin{itemize}
+      \item Not an end-to-end theorem about arbitrary JSON \emph{text}.
+      \item Not decoder completeness, object-order insensitivity, or RFC compliance.
+      \item Not an axiom-free package once the accepted text-layer conveniences
+            and shipped primitive instances are instantiated.
+    \end{itemize}
+  \end{alertblock}
+\end{frame}
+\note{
+  Spend about 75 seconds here. This is the most important correction to the
+  extended abstract's rhetoric. Say ``checked relative to the context,'' not
+  simply ``proved with no assumptions.'' Slide 20 shows the exact assumptions.
+}
+
+\begin{frame}{A Concrete Boundary: \measurable}
+  \small
+  This downstream prototype extracts a Rocq protocol analyzer behind a JSON
+  request/response API. The logical core consumes and produces \project's AST;
+  ordinary OCaml code owns text parsing, printing, and representation adapters.
+
+  \vspace{0.45cm}
+  \begin{center}
+  \resizebox{0.96\textwidth}{!}{%
+    \begin{tikzpicture}[node distance=0.26cm]
+      \node[unchecked,text width=0.90cm] (tin) {JSON\\text};
+      \node[unchecked,text width=1.50cm,right=of tin] (parse) {Yojson parser\\+ adapter};
+      \node[checked,text width=1.70cm,right=of parse] (ast1) {\project\\\texttt{JSON}};
+      \node[checked,text width=1.85cm,right=of ast1] (core) {extracted, verified\\analysis core};
+      \node[checked,text width=1.70cm,right=of core] (ast2) {\project\\\texttt{JSON}};
+      \node[unchecked,text width=1.50cm,right=of ast2] (print) {adapter\\+ Yojson printer};
+      \node[unchecked,text width=0.90cm,right=of print] (tout) {JSON\\text};
+      \draw[flowarrow] (tin) -- (parse);
+      \draw[flowarrow] (parse) -- (ast1);
+      \draw[flowarrow] (ast1) -- (core);
+      \draw[flowarrow] (core) -- (ast2);
+      \draw[flowarrow] (ast2) -- (print);
+      \draw[flowarrow] (print) -- (tout);
+      \node[draw=good,rounded corners,fit=(ast1)(core)(ast2),inner sep=5pt,
+            label={[text=good]below:Rocq-side boundary logic}] {};
+    \end{tikzpicture}%
+  }
+  \end{center}
+
+  \vspace{0.45cm}
+  \begin{itemize}
+    \item This is a real integration target, not a documented production bug.
+    \item Its accepted-time front end was largely explicit code; the deriver is
+          a way to remove repetitive boundaries where its representation fits.
+  \end{itemize}
+\end{frame}
+\note{
+  This answers the request for a concrete pipeline without inventing a bug
+  history. Point out that the red/dashed pieces are exactly the ordinary
+  infrastructure that remains in the trusted computing base.
+}
+
+\begin{frame}{Three Ordinary Ways the Boundary Drifts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{alertblock}{Dropped field}
+        \centering\small
+        Rocq value\\[0.2em]
+        \texttt{User 7 ``sam''}\\[0.5em]
+        $\Downarrow$\\[0.35em]
+        \texttt{\{``id'': 7\}}
+        \vspace{0.35em}
+
+        \scriptsize The name silently disappears.
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{alertblock}{Tag mismatch}
+        \centering\small
+        encoder writes\\[0.2em]
+        \texttt{``Moderator''}\\[0.5em]
+        decoder expects\\[0.2em]
+        \texttt{``Mod''}
+        \vspace{0.35em}
+
+        \scriptsize Individually sensible code no longer composes.
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{alertblock}{Order mismatch}
+        \centering\small
+        writer emits\\[0.2em]
+        \texttt{id, name}\\[0.5em]
+        reader matches\\[0.2em]
+        \texttt{name, id}
+        \vspace{0.35em}
+
+        \scriptsize Relevant because today's decoder is positional.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.35cm}
+  \centering\small
+  The issue is \textbf{unverified, separately maintained} boundary code---not
+  whether it was literally typed by hand.
+\end{frame}
+\note{
+  Cut this slide first if short. It directly addresses the reviewer's wording
+  correction: manual code can be verified; the concern is independent,
+  unverified code.
+}
+
+\begin{frame}[fragile]{The JSON Type Is Small and Deliberate}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.57\textwidth}
+\begin{lstlisting}[language=Coq]
+Inductive JSON :=
+| JSON_Object  :
+    Map string JSON -> JSON
+| JSON_Array   : list JSON -> JSON
+| JSON_String  : string -> JSON
+| JSON_Nat     : nat -> JSON
+| JSON_Boolean : bool -> JSON.
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{block}{Consequences}
+        \small
+        \begin{itemize}
+          \item Objects are ordered lists of key--value pairs.
+          \item Numbers are naturals only.
+          \item No null, negative, fractional, or exponent values.
+          \item This is an internal AST, not a formalization of the full JSON standard.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{
+  About 60 seconds. The Map type here is a list-based map. That design explains
+  both duplicate/order behavior and why the generated decoder recognizes the
+  encoder's canonical order rather than arbitrary object permutations.
+}
+
+\section[Contract]{Contract \& Interface}
+
+\begin{frame}[fragile]{The Public Contract}
+\begin{lstlisting}[language=Coq]
+Class Jsonifiable (A : Type) := {
+  to_JSON   : A -> JSON;
+  from_JSON : JSON -> Result A string;
+
+  canonical_jsonification :
+    forall (a : A), from_JSON (to_JSON a) = res a
+}.
+\end{lstlisting}
+
+  \vspace{0.25cm}
+  \begin{center}
+    \begin{tikzpicture}[node distance=1.25cm]
+      \node[flow,text width=2.2cm] (a) {source value\\$a : A$};
+      \node[flow,text width=2.3cm,right=of a] (j) {canonical\\\texttt{JSON} AST};
+      \node[checked,text width=2.2cm,right=of j] (r) {\texttt{res a}};
+      \draw[flowarrow] (a) -- node[above,scale=.8]{\texttt{to\_JSON}} (j);
+      \draw[flowarrow] (j) -- node[above,scale=.8]{\texttt{from\_JSON}} (r);
+    \end{tikzpicture}
+  \end{center}
+
+  \small The theorem protects the producer-to-consumer direction: the generated
+  boundary does not change a value it emitted.
+\end{frame}
+\note{
+  Emphasize that the theorem is in the class, but the deriver fills the field;
+  users do not normally prove it manually. The Result error type matters only
+  off the canonical path.
+}
+
+\begin{frame}[fragile]{One Command, Four Artifacts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+\begin{lstlisting}[language=Coq]
+Inductive UserRole : Type :=
+| Admin
+| Guest
+| Moderator (level : nat)
+| StandardUser
+    (id : nat) (username : string).
+
+Elpi derive.jsonifiable UserRole.
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \begin{exampleblock}{Generated and registered}
+        \small
+        \begin{enumerate}
+          \item encoder,
+          \item decoder,
+          \item round-trip proof,
+          \item \texttt{Jsonifiable UserRole} instance.
+        \end{enumerate}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.15cm}
+\begin{lstlisting}[language=Coq]
+Example role_roundtrip (r : UserRole) :
+  from_JSON (to_JSON r) = res r := canonical_jsonification r.
+\end{lstlisting}
+\end{frame}
+\note{
+  About 75 seconds. The user-visible API is intentionally tiny. Mention that
+  parameterized datatypes get Jsonifiable arguments for their type parameters,
+  so the same command composes with existing instances.
+}
+
+\begin{frame}{The Chosen Representation Is Conventional, Not Canonical JSON}
+  \small
+  \begin{tabularx}{\textwidth}{>{\bfseries}p{0.29\textwidth} X}
+    \toprule
+    Rocq shape & Emitted \texttt{JSON} AST, shown as text \\
+    \midrule
+    Nullary constructor & \texttt{Admin} $\mapsto$ \texttt{``Admin''} \\
+    Constructor with fields & \texttt{Moderator 2} $\mapsto$
+      \texttt{\{``Moderator'': \{``level'': 2\}\}} \\
+    Record & Projection names become object keys. \\
+    Type parameter & Generated instance requests a \texttt{Jsonifiable} dictionary. \\
+    Anonymous argument & A key is derived from its type head and disambiguated numerically. \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{0.35cm}
+  \begin{alertblock}{Current decoder convention}
+    Field-bearing constructors and records are decoded in the canonical order
+    emitted by the encoder; equal key sets in a different order are not covered.
+  \end{alertblock}
+\end{frame}
+\note{
+  Cut this slide if the concrete example already conveyed enough. The design is
+  intentionally simple and deterministic, but users cannot customize tags or
+  field names today.
+}
+
+\begin{frame}{One Equation, Several Non-Claims}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Proved for supported instances}
+        \[
+          \texttt{from\_JSON}\; (\texttt{to\_JSON}\;a)
+          = \texttt{res}\;a
+        \]
+        \small
+        \begin{itemize}
+          \item Encoder output is accepted.
+          \item The original Rocq value is recovered.
+          \item The proof is generated automatically.
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Not established}
+        \small
+        \begin{itemize}
+          \item Every accepted AST is canonical.
+          \item \texttt{to\_JSON (from\_JSON j) = j}.
+          \item Object keys may be permuted.
+          \item The textual representation is valid or invertible.
+          \item Extracted execution preserves this theorem without the usual toolchain trust.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{
+  This is the cleanest answer to the title concern. A left inverse is useful,
+  but it is not a complete JSON grammar or an end-to-end deployment theorem.
+}
+
+\section[Deriver]{Inside the Deriver}
+
+\begin{frame}{What the Elpi Command Actually Does}
+  \begin{center}
+  \resizebox{0.97\textwidth}{!}{%
+    \begin{tikzpicture}[node distance=0.35cm]
+      \node[flow,text width=1.85cm] (inspect) {1. Inspect\\declaration};
+      \node[flow,text width=1.75cm,right=of inspect] (classify) {2. Classify\\parameters \& fields};
+      \node[flow,text width=1.75cm,right=of classify] (programs) {3. Build\\encoder \& decoder};
+      \node[flow,text width=1.65cm,right=of programs] (proof) {4. Build\\proof};
+      \node[checked,text width=1.65cm,right=of proof] (kernel) {5. Elaborate\\\& kernel-check};
+      \node[checked,text width=1.65cm,right=of kernel] (register) {6. Register\\instance};
+      \draw[flowarrow] (inspect) -- (classify);
+      \draw[flowarrow] (classify) -- (programs);
+      \draw[flowarrow] (programs) -- (proof);
+      \draw[flowarrow] (proof) -- (kernel);
+      \draw[flowarrow] (kernel) -- (register);
+    \end{tikzpicture}%
+  }
+  \end{center}
+
+  \vspace{0.45cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Engineering challenges}
+        \small
+        \begin{itemize}
+          \item Distinguish type parameters from value parameters.
+          \item Recognize recursive occurrences under known containers.
+          \item Keep field serializers abstract through typeclasses.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Performance choice}
+        \small
+        Constructor tags use character tries and index dispatch instead of long
+        chains of string-equality tests, especially for large enumerations.
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.1cm}
+  \scriptsize This builds on the Rocq-Elpi derive lineage~\citep{Tassi2019Deriving,Tassi2026HDR}.
+\end{frame}
+\note{
+  About two minutes. Explain that Elpi is valuable for structural inspection and
+  term construction, not because it becomes part of the trusted kernel.
+}
+
+\begin{frame}[fragile]{The Round-Trip Proof Is Generated Too}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Pure enumerations}
+        \small Direct generated proof terms avoid proof-search overhead and scale
+        to the 256-constructor stress case.
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Records and recursive types}
+        \small Generated definitions are paired with specialized Rocq proof
+        automation that rewrites field round-trip hypotheses.
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.2cm}
+\begin{lstlisting}
+Elpi derive.jsonifiable CheckRole.
+(* derive.jsonifiable: declared TC instance CheckRole_Jsonifiable *)
+
+Print Assumptions CheckRole_canonical_jsonification.
+(* Closed under the global context *)
+\end{lstlisting}
+
+  \small This is the generic generated theorem, abstract over the serializers
+  required for its field types. Instantiation matters later.
+\end{frame}
+\note{
+  Directly answer the reviewer concern: the field in Jsonifiable is not left for
+  the user. The command constructs and checks it. Be careful to say that this
+  transcript is the generic theorem; slide 20 shows why the packaged instance
+  story is subtler.
+}
+
+\begin{frame}{The Metaprogram Is Not the Proof Checker}
+  \begin{center}
+    \begin{tikzpicture}[node distance=1cm]
+      \node[unchecked,text width=2.4cm] (elpi) {Elpi program\\inspects and proposes};
+      \node[flow,text width=2.55cm,right=of elpi] (terms) {Rocq definitions\\and proof term};
+      \node[checked,text width=2.45cm,right=of terms] (kernel) {Rocq elaborator\\and kernel};
+      \draw[flowarrow] (elpi) -- (terms);
+      \draw[flowarrow] (terms) -- (kernel);
+    \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.45cm}
+  \begin{itemize}
+    \item A metaprogram bug can cause failure, poor performance, or an inconvenient encoding.
+    \item An ill-typed definition or proof is rejected before it enters the environment.
+    \item If the proof cannot be closed, the command raises an error and the instance is not registered.
+    \item Kernel checking is still \textbf{relative to declared axioms} already present in dependencies.
+  \end{itemize}
+\end{frame}
+\note{
+  The final bullet is the bridge to the accepted artifact limitation. Avoid the
+  stronger claim that Elpi can never contribute to a false theorem regardless of
+  the global context.
+}
+
+\begin{frame}[fragile]{Errors: Better at Derivation Time, Flat at Runtime}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.53\textwidth}
+      \begin{exampleblock}{Shape-specific plugin diagnostic}
+\begin{lstlisting}
+Error:
+derive.jsonifiable: function-valued
+constructor fields are not supported by
+Jsonifiable. Field: f type head: function
+\end{lstlisting}
+        \scriptsize The failed command reports the first recognized blocker.
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{alertblock}{Decoder/parser ergonomics}
+        \small
+        \begin{itemize}
+          \item Return type is only \texttt{Result A string}.
+          \item Messages distinguish wrong type, missing key, and unknown constructor.
+          \item No structured field path, source position, aggregation, or recovery.
+          \item The accepted text parser is not implemented at all.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{
+  Cut if short. Invite feedback: Elpi errors are often difficult, so a typed
+  diagnostic structure or path-aware decoder could be a useful shared pattern.
+}
+
+\begin{frame}{The Supported Fragment}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{exampleblock}{Works today}
+        \small
+        \begin{itemize}
+          \item Enumerations and ordinary algebraic datatypes
+          \item Records
+          \item Parameterized types with \texttt{Jsonifiable} arguments
+          \item Structurally recursive types
+          \item Nested recursion through \texttt{list}, \texttt{option}, and products
+          \item Composition with primitive, container, or user instances
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Conservative by design}
+        \small
+        The command rejects a shape before registering a partial instance when
+        it cannot generate both executable functions and the round-trip proof.
+
+        \vspace{0.4cm}
+        Support is therefore a statement about \emph{program and proof
+        generation together}, not merely the ability to print a value.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{
+  This is an optional pacing slide, but useful for workshop questions about
+  recursive and parameterized declarations.
+}
+
+\begin{frame}{Unsupported Shapes Are Not All the Same}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{alertblock}{Current limitations: 72}
+        \footnotesize
+        \begin{tabular}{lr}
+          Dependent constructor fields & 48\\
+          Indexed families & 21\\
+          Proof-bearing data wrappers & 3\\
+          \midrule
+          Total in target fragment & 72
+        \end{tabular}
+
+        \vspace{0.35cm}
+        Also unsupported: arbitrary user-container nesting and mutual recursion.
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Semantic non-targets: 158}
+        \footnotesize
+        \begin{tabular}{lr}
+          Targets in \texttt{Prop} & 150\\
+          Function-valued fields & 4\\
+          Sort-valued fields & 3\\
+          Coinductive declarations & 1\\
+          \midrule
+          Total excluded from denominator & 158
+        \end{tabular}
+
+        \vspace{0.35cm}
+        These need a different serialization contract, not just more Elpi code.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{
+  About 90 seconds. This is the answer to ``can you cover the other 47 percent?''
+  Much of that 47 percent is real future work; the 158 non-targets are separate.
+}
+
+\section[Evaluation]{Evaluation}
+
+\begin{frame}{What Exactly Was Counted?}
+  \begin{center}
+  \resizebox{0.82\textwidth}{!}{%
+    \begin{tikzpicture}[node distance=0.48cm and 0.72cm]
+      \node[flow,text width=2.0cm] (found) {342 source\\declarations};
+      \node[flow,text width=2.0cm,right=of found] (probed) {311 closed\\inputs probed};
+      \node[flow,text width=2.0cm,above right=0.45cm and 0.85cm of probed] (nontarget) {158 semantic\\non-targets};
+      \node[flow,text width=2.0cm,below right=0.45cm and 0.85cm of probed] (target) {153 target-fragment\\inputs};
+      \node[checked,text width=1.7cm,above right=0.22cm and 0.85cm of target] (success) {81\\successes};
+      \node[future,text width=1.7cm,below right=0.22cm and 0.85cm of target] (limit) {72 current\\limitations};
+      \node[flow,text width=1.9cm,below=0.65cm of found] (skipped) {31 functor/signature\\declarations recorded};
+      \draw[flowarrow] (found) -- (probed);
+      \draw[softarrow] (found) -- (skipped);
+      \draw[softarrow] (probed) -- (nontarget);
+      \draw[flowarrow] (probed) -- (target);
+      \draw[flowarrow] (target) -- (success);
+      \draw[softarrow] (target) -- (limit);
+    \end{tikzpicture}%
+  }
+  \end{center}
+
+  \vspace{0.1cm}
+  \small
+  The coverage denominator is \textbf{153 semantically eligible, closed inputs},
+  not every declaration found by the source scanner.
+\end{frame}
+\note{
+  About 75 seconds. This denominator is easy to misread. The scanner records
+  declarations in functors and module signatures but cannot invoke the deriver
+  on them as closed global references.
+}
+
+\begin{frame}{Coverage: 81 of 153 Target-Fragment Inputs}
+  \begin{center}
+    {\fontsize{34}{38}\selectfont\textcolor{good}{\textbf{53\%}}}
+
+    \vspace{0.25cm}
+    \begin{tikzpicture}
+      \fill[good] (0,0) rectangle (5.3,0.72);
+      \fill[warn] (5.3,0) rectangle (10,0.72);
+      \draw[deepnavy,thick] (0,0) rectangle (10,0.72);
+      \node[white,font=\bfseries\small] at (2.65,0.36) {81 derived};
+      \node[white,font=\bfseries\small] at (7.65,0.36) {72 current gaps};
+    \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.4cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Successful shapes}
+        \centering\small
+        50 inductives \quad 17 variants \quad 14 records
+      \end{block}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Library split}
+        \centering\small
+        39 Corelib \quad 42 Stdlib
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.15cm}
+  \scriptsize Coverage is context for applicability, not a claim that every Rocq
+  declaration ought to have a generic JSON encoding.
+\end{frame}
+\note{
+  Keep this distinct from the prior flow slide: this is the headline number,
+  while the prior slide explained why it is not 81 out of 342.
+}
+
+\begin{frame}{Successful Derivations Are Interactive-Scale}
+  \small
+  \begin{center}
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \node[anchor=east] at (0,2.15) {Median};
+      \fill[good] (0.15,1.92) rectangle (0.70,2.32);
+      \node[anchor=west] at (0.85,2.12) {0.035 s};
+
+      \node[anchor=east] at (0,1.30) {90th percentile};
+      \fill[boundary] (0.15,1.07) rectangle (2.11,1.47);
+      \node[anchor=west] at (2.26,1.27) {0.126 s};
+
+      \node[anchor=east] at (0,0.45) {Maximum};
+      \fill[warn] (0.15,0.22) rectangle (9.35,0.62);
+      \node[anchor=east,white,font=\bfseries] at (9.15,0.42) {0.642 s};
+    \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.15cm}
+  \begin{itemize}
+    \item 81 timed successful derivations; mean 0.061 s.
+    \item Sum of reported transactions: 4.93 s; combined benchmark wall time: 5.99 s.
+    \item Maximum: \texttt{byte}, a 256-constructor enumeration.
+  \end{itemize}
+\end{frame}
+\note{
+  Cut this before the coverage or trust-boundary slides. Timings are only for
+  successful derivations and should not be read as failure latency.
+}
+
+\begin{frame}{Extracted Microbenchmarks: No Obvious Regression}
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    Shape & Generated mean (ms) & Handwritten mean (ms) & Change\\
+    \midrule
+    \JsonifiableExtractionComparisonRows
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.35cm}
+  \begin{exampleblock}{Narrow conclusion}
+    \small Generated definitions are at parity or faster than these handwritten
+    Rocq baselines after both travel through the same extraction pipeline.
+  \end{exampleblock}
+
+  \begin{alertblock}{Not a serializer shootout}
+    \small Six microbenchmarks do not establish superiority over optimized
+    OCaml libraries, alternate encodings, or full text-level serialization.
+  \end{alertblock}
+\end{frame}
+\note{
+  Explicitly say milliseconds. The accepted two-page abstract mislabeled these
+  values as seconds; the harness and full paper use milliseconds. Negative
+  percentages mean the generated version was faster in this run.
+}
+
+\section[Boundaries]{Boundaries \& Discussion}
+
+\begin{frame}[fragile]{Accepted Snapshot: The Package Is Not Axiom-Free}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Text layer in the accepted source}
+\begin{lstlisting}[language=Coq,basicstyle=\ttfamily\tiny]
+Definition JSON_from_string
+  (s : string)
+  : Result JSON string.
+Admitted.
+
+Axiom
+  JSON_canonical_stringification :
+  forall j,
+    JSON_from_string
+      (JSON_to_string j)
+    = res j.
+\end{lstlisting}
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{What \texttt{Print Assumptions} shows}
+\begin{lstlisting}
+CheckRole_canonical_jsonification
+  Closed under the global context
+
+check_ast   (* fully instantiated *)
+  Axioms:
+    JSON_from_string
+    JSON_canonical_stringification
+\end{lstlisting}
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.15cm}
+  \small
+  The generic generated proof is closed over abstract field instances. The
+  accepted shipped primitive instances and diagnostic rendering pull the
+  axiomatic text layer into ordinary instantiated uses. Thus ``certified'' is
+  conditional, and no end-to-end textual guarantee is established.
+\end{frame}
+\note{
+  Spend two minutes here and be direct. This is not merely ``we have not proved
+  the parser yet'': the convenience layer's assumptions are visible in fully
+  instantiated uses. It does not show the round-trip equation is false; it shows
+  the artifact has not established it axiom-free.
+}
+
+\begin{frame}{Could \texttt{coq-json} Supply the Text Boundary?}
+  \small
+  \begin{center}
+    \begin{tikzpicture}[node distance=0.5cm]
+      \node[checked,text width=2.1cm] (ours) {\project\\\texttt{JSON}};
+      \node[future,text width=2.25cm,right=of ours] (adapter) {subset adapter\\+ proof};
+      \node[flow,text width=2.1cm,right=of adapter] (theirs) {\texttt{coq-json}\\\texttt{json}};
+      \node[flow,text width=2.0cm,right=of theirs] (text) {parser / printer\\JSON text};
+      \draw[flowarrow,<->] (ours) -- (adapter);
+      \draw[flowarrow,<->] (adapter) -- (theirs);
+      \draw[flowarrow,<->] (theirs) -- (text);
+    \end{tikzpicture}
+  \end{center}
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{exampleblock}{Useful existing pieces}
+        \small
+        \begin{itemize}
+          \item Rocq-native AST, lexer/parser, and printer
+          \item Objects, arrays, strings, integers, booleans, and null
+          \item Parsec lexer plus a Menhir-generated Rocq parser
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{alertblock}{Still needed for composition}
+        \small
+        \begin{itemize}
+          \item Map naturals/booleans and recursively translate containers
+          \item Prove the adapter round trip on \project's subset
+          \item Establish a parser/printer compatibility theorem
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+
+  \scriptsize Source inspection found executable parser/printer definitions but
+  no theorem connecting them, so this is a concrete reuse path rather than a
+  drop-in end-to-end proof~\citep{LiCoqJson}.
+\end{frame}
+\note{
+  This addresses the reviewer's coq-json suggestion without overstating it as a
+  fully verified round trip. The forward adapter is straightforward on our
+  subset; the theorem and treatment of object order are the real work.
+}
+
+\begin{frame}{Where This Sits Among JSON Derivers}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} p{0.22\textwidth} p{0.22\textwidth} X}
+    \toprule
+    System & User-type automation & JSON text support & Generated semantic law\\
+    \midrule
+    \project & Elpi derives both directions & Accepted layer is axiomatic & One-sided AST round trip; conditional after instantiation\\
+    \texttt{coq-json} & Instances are written explicitly & Rocq parser and printer & No parser/printer law found in source audit\\
+    Lean 4 & \texttt{deriving FromJson, ToJson} & Standard JSON infrastructure & No general generated round-trip theorem\\
+    OCaml PPX / ATD & Mature type-driven code generation & Mature Yojson-based tooling & No kernel-checked theorem\\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{0.35cm}
+  \small
+  The distinctive goal is not merely deriving two functions; it is generating a
+  machine-checked relationship between them. The direct precedent is Elpi's
+  derivation of equality procedures and correctness proofs~\citep{Tassi2019Deriving}.
+
+  \vspace{0.15cm}
+  \scriptsize Sources: Lean JSON APIs~\citep{LeanJson};
+  \texttt{ppx\_yojson\_conv}~\citep{PpxYojson}; ATD~\citep{ATD}.
+\end{frame}
+\note{
+  Cut this if discussion starts early; the coq-json slide is the more important
+  related-work response. Stress that ``no theorem found'' is a repository audit,
+  not a proof that no unpublished theorem exists.
+}
+
+\begin{frame}{Takeaways---and the Workshop Questions}
+  \small
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.72\textwidth}
+      \begin{enumerate}
+        \setlength{\itemsep}{0.15em}
+        \item \textbf{Useful core:} one command generates an encoder, decoder,
+              and one-sided round-trip proof for a practical datatype fragment.
+        \item \textbf{Engineering evidence:} 81/153 eligible standard-library
+              inputs derive; successful commands are interactive-scale; six
+              extracted microbenchmarks show no broad regression.
+        \item \textbf{Honest boundary:} the accepted artifact does not establish
+              an axiom-free text-level result; ``certified'' stops earlier than
+              the title suggests.
+      \end{enumerate}
+
+      \vspace{0.05cm}
+      \begin{block}{Discussion}
+        Compose with existing JSON infrastructure? Path-aware errors?
+        Dependent data?
+      \end{block}
+    \end{column}
+    \begin{column}{0.24\textwidth}
+      \centering
+      \qrcode[height=2.0cm]{https://github.com/ku-sldg/rocq-json}
+
+      \vspace{0.2cm}
+      \scriptsize
+      \url{https://github.com/ku-sldg/rocq-json}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{
+  Finish in roughly 30 seconds and leave the questions visible. If all optional
+  slides were used, aim to arrive here around minute 24--25.
+}
+
+\appendix
+\section{Backup}
+
+\begin{frame}{Backup: Encoding Reference}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{p{0.34\textwidth}X}
+    \toprule
+    Rocq shape & Encoding convention\\
+    \midrule
+    Nullary constructor & JSON string containing the constructor name\\
+    Constructor with fields & Singleton object keyed by constructor name; nested object holds fields\\
+    Record & Object keyed by projection names\\
+    Named constructor argument & Binder name becomes the field key\\
+    Anonymous argument & Key derived from the type head, with numeric disambiguation\\
+    Type parameter & Generated instance takes a \texttt{Jsonifiable} dictionary\\
+    Primitive/library instance & May override structural encoding, e.g. \texttt{nat} as \texttt{JSON\_Nat}\\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{0.35cm}
+  Generated decoders target the emitted canonical field order and representation.
+\end{frame}
+
+\begin{frame}{Backup: Complete Probe Diagnostics}
+  \centering
+  \small
+  \begin{tabular}{lr}
+    \toprule
+    Diagnostic category & Count\\
+    \midrule
+    \JsonifiableFailureRows
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.35cm}
+  \scriptsize
+  Target-fragment gaps are dependent fields, indexed families, and proof fields.
+  The other categories are excluded from the applicability denominator.
+\end{frame}
+
+\begin{frame}{Backup: Benchmark Methodology}
+  \small
+  \begin{itemize}
+    \item Scan installed Corelib/Stdlib sources and retain every discovered diagnostic.
+    \item Probe closed declarations with the same public derive command users invoke.
+    \item Compile all successful target-fragment derivations together and record Rocq's \texttt{Time} output.
+    \item Extract generated and handwritten Rocq instances through the same OCaml pipeline.
+    \item Run ten samples for each of six shapes; compare mean elapsed time.
+  \end{itemize}
+
+  \vspace{0.25cm}
+  \begin{block}{Interpretation guardrail}
+    The artifact measures applicability and obvious regression risk. It does not
+    establish completeness, asymptotic optimality, or competitiveness with a
+    production JSON library.
+  \end{block}
+\end{frame}
+
+\begin{frame}[fragile]{Backup: Exact Assumption Audit Transcript}
+\begin{lstlisting}
+Rocq < Print Assumptions CheckRole_canonical_jsonification.
+Closed under the global context
+
+Rocq < Print Assumptions CheckRole_Jsonifiable.
+Closed under the global context
+
+Rocq < Print Assumptions check_ast.
+Axioms:
+JSON_from_string : string -> Result JSON string
+JSON_canonical_stringification :
+  forall j : JSON,
+  JSON_from_string (JSON_to_string j) = res j
+\end{lstlisting}
+
+  \small
+  \texttt{CheckRole\_Jsonifiable} is a function over field instances. Applying it
+  to the accepted \texttt{Jsonifiable\_nat}/\texttt{Jsonifiable\_string}
+  instances introduces the assumptions shown above.
+\end{frame}
+
+\begin{frame}{Backup: Adapter Proof Obligations for \texttt{coq-json}}
+  \small
+  Let $E$ embed \project's AST in \texttt{coq-json}, and let $P$ project the
+  supported subset back.
+
+  \begin{enumerate}
+    \item Define $E$: naturals become nonnegative integers; booleans split into
+          true/false constructors; arrays and objects recurse.
+    \item Prove $P(E(j)) = \texttt{Some}\;j$ for every \project AST $j$.
+    \item Establish or assume explicitly the needed text law for the reused
+          parser/printer on the image of $E$.
+    \item Compose that law with
+          $\texttt{from\_JSON}(\texttt{to\_JSON}(a)) = \texttt{res}\;a$.
+  \end{enumerate}
+
+  \begin{alertblock}{Compatibility questions}
+    Object order and duplicate keys, string escaping, and the larger number/null
+    domain must be fixed in the adapter contract rather than hidden by coercions.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Backup: Review Questions Addressed}
+  \small
+  \begin{tabularx}{\textwidth}{>{\bfseries}p{0.31\textwidth}X}
+    \toprule
+    Review concern & Where the talk answers it\\
+    \midrule
+    Certification scope / work in progress & Slides 2, 9, and 20\\
+    Concrete motivating pipeline & Slide 3: \measurable\\
+    Actual JSON datatype & Slide 5\\
+    Error messages & Slide 13\\
+    Elpi internals and challenges & Slides 10--12\\
+    Remaining 47\% & Slides 15--17\\
+    Parser/printer and \texttt{coq-json} & Slides 20--21\\
+    Lean and OCaml related work & Slide 22\\
+    Implementation pointer & Title/closing QR code\\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+  \tiny
+  \bibliographystyle{../splncsnat}
+  \bibliography{references}
+\end{frame}
+
+\end{document}
