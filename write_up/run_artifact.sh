@@ -14,6 +14,9 @@ echo "== rocq-json artifact: clean build =="
 dune clean
 dune build --display=short
 
+echo "== rocq-json artifact: axiom-free regression guard =="
+sh scripts/check_assumptions.sh
+
 echo "== rocq-json artifact: Corelib/Stdlib applicability benchmark =="
 python3 scripts/bench_jsonifiable_stdlib.py \
   --out-dir "$bench_dir" \

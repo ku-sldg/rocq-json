@@ -1,5 +1,11 @@
 From Stdlib Require Import String.
-From RocqJSON Require Import JSON_Type JSON_Stringifiable.
+(* Render the offending value with the plain JSON_to_string fixpoint rather than
+   the Stringifiable JSON instance. That instance bundles the (currently
+   axiomatic) JSON parser and its round-trip lemma as record fields, so routing
+   diagnostics through it dragged those assumptions into Print Assumptions of
+   every derived decoder that can report a wrong-type or missing-key error.
+   Diagnostics must not depend on the round-trip proof. *)
+From RocqJSON Require Import JSON_Type JSON_Stringification.
 
 Local Open Scope string_scope.
 
@@ -39,11 +45,11 @@ Opaque str_not_found.
 Definition str_had_wrong_type := " had the wrong type in JSON: '".
 
 Definition errStr_json_key_not_found (key : string) (js : JSON) := 
- str_json_key_prefix ++ key ++ str_not_found ++ (to_string js) ++ "'".
+ str_json_key_prefix ++ key ++ str_not_found ++ (JSON_to_string js) ++ "'".
 Opaque errStr_json_key_not_found.
 
 Definition errStr_json_wrong_type (key : string) (js : JSON) := 
-  str_json_key_prefix ++ key ++ str_had_wrong_type ++ (to_string js) ++ "'".
+  str_json_key_prefix ++ key ++ str_had_wrong_type ++ (JSON_to_string js) ++ "'".
 Opaque errStr_json_wrong_type.
 
 Definition err_str_json_nat := "Error converting JSON to nat: JSON was not a nat".

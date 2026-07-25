@@ -160,6 +160,8 @@ let () =
     Printf.printf "Running harness_suite.exe... run %d/%d\n%!" run runs;
     bench csv run iterations "enum256_generated" (roundtrip generated_enum.J.to_JSON generated_enum.J.from_JSON enum_values);
     bench csv run iterations "enum256_handwritten" (roundtrip handwritten_enum.J.to_JSON handwritten_enum.J.from_JSON enum_values);
+    (* full text boundary through the verified parser/printer *)
+    bench csv run iterations "enum256_text" (roundtrip J.enum256_to_text J.enum256_from_text enum_values);
     bench csv run iterations "point2d_generated" (roundtrip generated_point.J.to_JSON generated_point.J.from_JSON point_values);
     bench csv run iterations "point2d_handwritten" (roundtrip handwritten_point.J.to_JSON handwritten_point.J.from_JSON point_values);
     bench csv run iterations "userrole_generated" (roundtrip generated_role.J.to_JSON generated_role.J.from_JSON role_values);

@@ -723,6 +723,13 @@ Time refine (Build_Jsonifiable _ (fun e => match e with
   ) _); destruct a; reflexivity.
 Qed.
 
+(* Full text boundary for the concrete enum: these compose the verified parser
+   (json_from_string) and printer (JSON_to_string) with the derived instance, so
+   the harness can benchmark a real Rocq-value -> JSON-text -> Rocq-value round
+   trip rather than only the in-memory AST conversion. *)
+Definition enum256_to_text   (e : enum_256)        : string                  := to_string e.
+Definition enum256_from_text (s : string) : Result enum_256 string := from_string s.
+
 From Corelib Require Import Extraction.
 
 Extraction "jsonifiable_suite.ml"
@@ -731,4 +738,5 @@ Extraction "jsonifiable_suite.ml"
   UserRole_Jsonifiable UserRole_Jsonifiable'
   ServerConfig_Jsonifiable ServerConfig_Jsonifiable'
   Instruction_Jsonifiable Instruction_Jsonifiable'
-  BinTree_Jsonifiable BinTree_Jsonifiable'.
+  BinTree_Jsonifiable BinTree_Jsonifiable'
+  enum256_to_text enum256_from_text.
