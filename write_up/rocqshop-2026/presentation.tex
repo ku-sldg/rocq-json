@@ -33,9 +33,9 @@
   \insertsectionhead%
 }
 \renewcommand\UrlFont{\color{boundary}\ttfamily\scriptsize}
-\setbeameroption{hide notes}
+\setbeameroption{show notes}
 
-\title[Certified JSON Derivers]{Certified JSON Derivers with Elpi}
+\title[Certified JSON (de)Serializers]{Certified JSON (de)Serializers with Elpi}
 % \subtitle{What is checked, what remains open, and what we learned}
 \author[Will Thomas]{Will Thomas}
 \institute[KU]{University of Kansas}
@@ -215,7 +215,7 @@
       \node[flow,text width=1.85cm] (old) at (-2.55,0.42)
       {original value\\\texttt{User 7}};
       \node[future,text width=2.05cm] (new) at (2.55,0.42)
-      {new field\\\texttt{User 7 ``sam''}};
+      {new field\\\texttt{User 7 "sam"}};
       \node[unchecked,text width=1.85cm] (json) at (0,-0.72)
       {same JSON\\\texttt{\{``id'': 7\}}};
       \draw[flowarrow] (old) --
@@ -235,8 +235,8 @@
 
     \vspace{0.08cm}
     \begin{tikzpicture}[node distance=1.10cm,font=\scriptsize]
-      \node[checked,text width=1.80cm] (value)
-      {\texttt{User 7}\\\texttt{"sam"}};
+      \node[checked,text width=2.20cm] (value)
+      {\texttt{User 7 "sam"}};
       \node[flow,text width=3.25cm,right=of value] (payload)
       {\texttt{\{name: "sam", id: 7\}}};
       \node[unchecked,text width=2.15cm,right=of payload] (expected)
@@ -563,74 +563,75 @@ string_to_coq_string_loop False True AsciiG StrG S I Acc Result :-
   \end{itemize}
 }
 
-\begin{frame}{The Winning Changes Altered Generated Term Shape}
-  \small
-  \begin{center}
-    \resizebox{0.97\textwidth}{!}{%
-      \begin{tikzpicture}[node distance=0.34cm,font=\footnotesize]
-        \node[flow,text width=2.15cm] (full) {1. Full-tag\\\texttt{string\_dec} chain\\proof-carrying equality};
-        \node[flow,text width=2.15cm,right=of full] (trie) {2. Character\\trie with shared\\prefixes +\\\texttt{Ascii.eqb}};
-        \node[flow,text width=2.15cm,right=of trie] (bits) {3. Direct match\\on all eight\\\texttt{ascii} bits};
-        \node[checked,text width=2.55cm,right=of bits] (index) {4. Trie returns\\constructor index\\Peano dispatch\\+ specialized\\enum proof terms};
-        \draw[flowarrow] (full) -- (trie);
-        \draw[flowarrow] (trie) -- (bits);
-        \draw[flowarrow] (bits) -- (index);
-        \node[
-          draw=boundary,
-          rounded corners=3pt,
-          dashed,
-          fit=(index),
-          inner sep=3pt,
-          label={
-              [font=\scriptsize\bfseries,text=boundary,text width=3cm]
-              above:stage 4 also improved execution time
-            }
-        ] {};
-        \draw[
-        -{Stealth[length=3mm,width=2mm]},
-        line width=1.35pt,
-        draw=good
-        ]
-        ($(full.south west)+(0,-0.46)$) --
-        node[below,font=\scriptsize\bfseries,text=good]
-          {faster derivation + elaboration}
-        ($(index.south east)+(0,-0.46)$);
-      \end{tikzpicture}%
-    }
-  \end{center}
+% \begin{frame}{The Winning Changes Altered Generated Term Shape}
+%   \small
+%   \begin{center}
+%     \resizebox{0.97\textwidth}{!}{%
+%       \begin{tikzpicture}[node distance=0.34cm,font=\footnotesize]
+%         \node[flow,text width=2.15cm] (full) {1. Full-tag\\\texttt{string\_dec} chain\\proof-carrying equality};
+%         \node[flow,text width=2.15cm,right=of full] (trie) {2. Character\\trie with shared\\prefixes +\\\texttt{Ascii.eqb}};
+%         \node[flow,text width=2.15cm,right=of trie] (bits) {3. Direct match\\on all eight\\\texttt{ascii} bits};
+%         \node[checked,text width=2.55cm,right=of bits] (index) {4. Trie returns\\constructor index\\Peano dispatch\\+ specialized\\enum proof terms};
+%         \draw[flowarrow] (full) -- (trie);
+%         \draw[flowarrow] (trie) -- (bits);
+%         \draw[flowarrow] (bits) -- (index);
+%         \node[
+%           draw=boundary,
+%           rounded corners=3pt,
+%           dashed,
+%           fit=(index),
+%           inner sep=3pt,
+%           label={
+%               [font=\scriptsize\bfseries,text=boundary,text width=3cm]
+%               above:stage 4 also improved execution time
+%             }
+%         ] {};
+%         \draw[
+%         -{Stealth[length=3mm,width=2mm]},
+%         line width=1.35pt,
+%         draw=good
+%         ]
+%         ($(full.south west)+(0,-0.46)$) --
+%         node[below,font=\scriptsize\bfseries,text=good]
+%           {faster derivation + elaboration}
+%         ($(index.south east)+(0,-0.46)$);
+%       \end{tikzpicture}%
+%     }
+%   \end{center}
 
-  \vspace{-0.47cm}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.48\textwidth}
-      \begin{exampleblock}{Stayed fixed}
-        \begin{itemize}
-          \item \texttt{Jsonifiable} API and encoding convention
-          \item One-sided round-trip statement
-          \item Rocq kernel as the proof checker
-        \end{itemize}
-      \end{exampleblock}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{block}{Changed experimentally}
-        \begin{itemize}
-          \item Shape of the generated decision tree
-          \item Equality and constructor dispatch
-          \item Proof-term construction and resulting costs
-        \end{itemize}
-      \end{block}
-    \end{column}
-  \end{columns}
-\end{frame}
-\note{
-  About 75 seconds. Walk through representative repository history: d64e40e adds
-  the character trie and stress tests; 4687112 replaces proof-carrying ascii_dec
-  tests with Ascii.eqb; 036ffd5 matches directly on the eight bits; 135187f emits
-  direct proofs for pure enumerations; e54a196 makes the trie produce a constructor
-  index used by compact dispatch. The engineering lesson is to search over generated
-  term shape while holding the public contract fixed. The left-to-right arrow
-  summarizes the observed reduction in derivation and elaboration cost; stage 4
-  also brought moderate generated-execution benefits.
-}
+%   \vspace{-0.47cm}
+%   \begin{columns}[T,onlytextwidth]
+%     \begin{column}{0.48\textwidth}
+%       \begin{exampleblock}{Stayed fixed}
+%         \begin{itemize}
+%           \item \texttt{Jsonifiable} API and encoding convention
+%           \item One-sided round-trip statement
+%           \item Rocq kernel as the proof checker
+%         \end{itemize}
+%       \end{exampleblock}
+%     \end{column}
+%     \begin{column}{0.48\textwidth}
+%       \begin{block}{Changed experimentally}
+%         \begin{itemize}
+%           \item Shape of the generated decision tree
+%           \item Equality and constructor dispatch
+%           \item Proof-term construction and resulting costs
+%         \end{itemize}
+%       \end{block}
+%     \end{column}
+%   \end{columns}
+% \end{frame}
+% \note{
+%   About 75 seconds. Walk through representative repository history: d64e40e adds
+%   the character trie and stress tests; 4687112 replaces proof-carrying
+%   \texttt{ascii\_dec} tests with \texttt{Ascii.eqb}; 036ffd5 matches directly on
+%   the eight bits; 135187f emits
+%   direct proofs for pure enumerations; e54a196 makes the trie produce a constructor
+%   index used by compact dispatch. The engineering lesson is to search over generated
+%   term shape while holding the public contract fixed. The left-to-right arrow
+%   summarizes the observed reduction in derivation and elaboration cost; stage 4
+%   also brought moderate generated-execution benefits.
+% }
 
 \begin{frame}[fragile]{Round-Trip Proof Generation}
   \vspace{-0.2cm}
@@ -899,30 +900,28 @@ Print Assumptions CheckRole_canonical_jsonification.
   \end{overlayarea}
 \end{frame}
 \note{
+  \scriptsize
   About two minutes with the overlays.
   \begin{enumerate}
-    \item ``Found'' is syntactic source discovery. For example,
-          \texttt{Corelib.Init.Datatypes.nat} is one of the 342 declarations.
-    \item The 31 recorded-but-unprobed declarations lack a closed global
-          reference. \texttt{Stdlib.FSets.FMapAVL.Raw.tree} is inside a
-          parameterized module; \texttt{Stdlib.MSets.MSetGenTree.Ops.tree} is in a
-          module type. Either needs an actual module instantiation before deriving.
-    \item A closed declaration such as
-          \texttt{Corelib.Init.Datatypes.list} can be imported and passed to the
-          public command in an isolated probe file.
-    \item \texttt{Corelib.Init.Logic.and} exemplifies the 158
-          non-targets: it lives in \texttt{Prop}, while this interface produces
-          computational JSON data.
-    \item The 153 target-fragment inputs are closed computational datatypes for
-          which the serialization question makes sense. This includes both current
-          successes and current implementation gaps.
-    \item \texttt{Corelib.Init.Byte.byte} exemplifies the 81 successes; the
+    \setlength{\itemsep}{0.05em}
+    \item ``Found'' means syntactic source discovery:
+          \texttt{Corelib.Init.Datatypes.nat} is one of 342 declarations.
+    \item The 31 recorded-but-unprobed declarations lack a closed reference.
+          \texttt{FMapAVL.Raw.tree} is in a parameterized module and
+          \texttt{MSetGenTree.Ops.tree} is in a module type; instantiate either
+          before deriving.
+    \item Closed declarations such as \texttt{Corelib.Init.Datatypes.list} can
+          be imported and passed directly to the public command.
+    \item \texttt{Corelib.Init.Logic.and} exemplifies the 158 non-targets: it
+          lives in \texttt{Prop}, while this interface serializes computational data.
+    \item The 153 target-fragment inputs are closed computational datatypes,
+          including both current successes and implementation gaps.
+    \item \texttt{Corelib.Init.Byte.byte} exemplifies the 81 successes: its
           generated encoder, decoder, and proof all close.
     \item \texttt{Stdlib.Vectors.VectorDef.t} exemplifies the 72 limitations:
-          it is useful data, but its length index is outside the current derivation
-          machinery.
-    \item On the final overlay, emphasize that coverage is 81 out of 153, not
-          81 out of either 311 probes or 342 source declarations.
+          its length index is not yet supported.
+    \item Emphasize the denominator: 81 out of 153, not 311 probes or 342 source
+          declarations.
   \end{enumerate}
 }
 
@@ -1059,46 +1058,46 @@ Print Assumptions CheckRole_canonical_jsonification.
   percentages mean the generated version was faster in this run.
 }
 
-\begin{frame}{Optimizing Elpi Code with an LLM}
-  \footnotesize
-  The handwritten deriver fixed the contract and a working baseline.
-  Performance optimization then became a bounded, empirical search over small
-  Elpi changes.
+% \begin{frame}{Optimizing Elpi Code with an LLM}
+%   \footnotesize
+%   The handwritten deriver fixed the contract and a working baseline.
+%   Performance optimization then became a bounded, empirical search over small
+%   Elpi changes.
 
-  \vspace{0.12cm}
-  \begin{center}
-    \resizebox{0.96\textwidth}{!}{%
-      \begin{tikzpicture}[node distance=0.7cm,font=\footnotesize]
-        \node[flow,text width=2.65cm] (human) {Established baseline\\contract + invariants\\chosen workloads};
-        \node[future,text width=2.65cm,right=of human] (llm) {Generic LLM candidate\\localized Elpi\\perturbation};
-        \node[checked,text width=3.2cm,right=of llm] (gate) {Acceptance gates\\Rocq compilation\\regression + stress suite\\generated proofs close\\timings + applicability};
-        \draw[flowarrow] (human) -- (llm);
-        \draw[flowarrow] (llm) -- (gate);
-        \draw[softarrow,bend right=40] (gate.north west) to node[above,scale=.72]{reject / try another} (llm.north east);
-      \end{tikzpicture}%
-    }
-  \end{center}
+%   \vspace{0.12cm}
+%   \begin{center}
+%     \resizebox{0.96\textwidth}{!}{%
+%       \begin{tikzpicture}[node distance=0.7cm,font=\footnotesize]
+%         \node[flow,text width=2.65cm] (human) {Established baseline\\contract + invariants\\chosen workloads};
+%         \node[future,text width=2.65cm,right=of human] (llm) {Generic LLM candidate\\localized Elpi\\perturbation};
+%         \node[checked,text width=3.2cm,right=of llm] (gate) {Acceptance gates\\Rocq compilation\\regression + stress suite\\generated proofs close\\timings + applicability};
+%         \draw[flowarrow] (human) -- (llm);
+%         \draw[flowarrow] (llm) -- (gate);
+%         \draw[softarrow,bend right=40] (gate.north west) to node[above,scale=.72]{reject / try another} (llm.north east);
+%       \end{tikzpicture}%
+%     }
+%   \end{center}
 
-  \vspace{0.12cm}
-  \begin{itemize}
-    \item \textbf{Strict Acceptance Criteria:} Keep a candidate only if the suite's behavior survives, the generated proof checks, and the relevant performance measurement improves.
-    \item \textbf{Types of Modifications}:
-          \begin{itemize}
-            \item Inserting cuts \texttt{!}
-            \item When to \texttt{calc} vs. \texttt{is}
-          \end{itemize}
-  \end{itemize}
-\end{frame}
-\note{
-  About 75 seconds. The initial framework, specification, and acceptance criteria
-  were handwritten. Logic programming was unfamiliar enough that predicting every
-  performance consequence was difficult; a generic LLM was effective at proposing
-  tiny, reversible variants. Rocq compilation, representative tests, the 16--256
-  constructor stress cases, generated proof closure, and timings formed the gate.
-  Repository anchors include d64e40e and e54a196; do not imply that every accepted
-  change came from one prompt. The kernel checks each generated proof relative to
-  the context, but it does not certify equivalence of the metaprograms.
-}
+%   \vspace{0.12cm}
+%   \begin{itemize}
+%     \item \textbf{Strict Acceptance Criteria:} Keep a candidate only if the suite's behavior survives, the generated proof checks, and the relevant performance measurement improves.
+%     \item \textbf{Types of Modifications}:
+%           \begin{itemize}
+%             \item Inserting cuts \texttt{!}
+%             \item When to \texttt{calc} vs. \texttt{is}
+%           \end{itemize}
+%   \end{itemize}
+% \end{frame}
+% \note{
+%   About 75 seconds. The initial framework, specification, and acceptance criteria
+%   were handwritten. Logic programming was unfamiliar enough that predicting every
+%   performance consequence was difficult; a generic LLM was effective at proposing
+%   tiny, reversible variants. Rocq compilation, representative tests, the 16--256
+%   constructor stress cases, generated proof closure, and timings formed the gate.
+%   Repository anchors include d64e40e and e54a196; do not imply that every accepted
+%   change came from one prompt. The kernel checks each generated proof relative to
+%   the context, but it does not certify equivalence of the metaprograms.
+% }
 
 \section[Boundaries]{Boundaries \& Discussion}
 
