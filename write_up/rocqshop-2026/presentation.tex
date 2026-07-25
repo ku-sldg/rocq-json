@@ -947,7 +947,7 @@ Print Assumptions CheckRole_canonical_jsonification.
     \begin{column}{0.48\textwidth}
       \begin{block}{Non-targets: 158}
         \footnotesize
-        \begin{tabular}{lr}
+        \begin{tabular}{@{}lr@{}}
           Targets in \texttt{Prop}        & 150 \\
           Function-valued fields          & 4   \\
           Sort-valued fields              & 3   \\
@@ -978,7 +978,6 @@ Print Assumptions CheckRole_canonical_jsonification.
     \begin{column}{0.50\textwidth}
       \begin{block}{Successful shapes}
         \centering\small
-        % TODO: Clarify in notes what variants are vs. plain inductives
         50 inductives \quad 17 variants \quad 14 records
       \end{block}
     \end{column}
@@ -993,6 +992,12 @@ Print Assumptions CheckRole_canonical_jsonification.
 \note{
   About 90 seconds. This is the answer to ``can you cover the other 47 percent?''
   Much of that 47 percent is real future work; the 158 non-targets are separate.
+  The shape split follows the declaration keyword found in the source. In
+  particular, \texttt{Variant} is Rocq's separate inductive-declaration syntax,
+  commonly used for nonrecursive alternatives such as
+  \texttt{float\_comparison}; it is not a claim that only those 17 declarations
+  are sum types. Many declarations written with \texttt{Inductive} also have
+  multiple constructors.
 }
 
 \begin{frame}{Successful Derivations Are Relatively-Scalable}
@@ -1125,75 +1130,102 @@ Check list_Jsonifiable.
   the artifact has not established it axiom-free.
 }
 
-\begin{frame}{Why not \texttt{coq-json} for the Text Boundary?}
-  % TODO: I think we should re-frame this slide: ultimately utilizing coq-json is a great idea (and probably what I will extend it to: it is closer to RFC compliance, has the text parser, etc.), we should really focus on how it *could* generalize, but has not yet due to specific constraints the project we were working on had (in particular extraction to CakeML does not support functors)
+\begin{frame}{A Natural Next Backend: \texttt{coq-json}}
   \small
   \begin{center}
     \begin{tikzpicture}[node distance=0.75cm]
-      \node[checked,text width=2.1cm] (ours) {\project\\\texttt{JSON}};
-      \node[future,text width=2.25cm,right=of ours] (adapter) {subset adapter\\+ proof};
-      \node[flow,text width=2.1cm,right=of adapter] (theirs) {\texttt{coq-json}\\\texttt{json}};
+      \node[checked,text width=2.1cm] (ours) {\project\\\texttt{JSON} type};
+      \node[future,text width=2.25cm,right=of ours] (adapter) {AST adapter};
+      \node[flow,text width=2.1cm,right=of adapter] (theirs) {\texttt{coq-json}\\\texttt{json} type};
       \node[flow,text width=2.0cm,right=of theirs] (text) {parser / printer\\JSON text};
       \draw[flowarrow,<->] (ours) -- (adapter);
+      % \draw[flowarrow,<->,bend right=45] (ours) -- (theirs);
       \draw[flowarrow,<->] (adapter) -- (theirs);
       \draw[flowarrow,<->] (theirs) -- (text);
     \end{tikzpicture}
   \end{center}
 
   \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.49\textwidth}
-      \begin{exampleblock}{Useful existing pieces}
-        \small
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Why it is compelling}
+        \footnotesize
         \begin{itemize}
-          \item Rocq-native AST, lexer/parser, and printer
-          \item Objects, arrays, strings, integers, booleans, and null
-          \item Parsec lexer plus a Menhir-generated Rocq parser
+          \item A broader JSON value domain, closer to an RFC-style text boundary
+          \item Executable Rocq parsing and printing beneath our
+                proof-producing derivation front end
         \end{itemize}
       \end{exampleblock}
     \end{column}
-    \begin{column}{0.49\textwidth}
-      \begin{alertblock}{Still needed for composition}
-        \small
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Why it was not this backend}
+        \footnotesize
         \begin{itemize}
-          \item Map naturals/booleans and recursively translate containers
-          \item Prove the adapter round trip on \project's subset
-          \item Establish a parser/printer compatibility theorem
+          \item The motivating application required CakeML extraction, but that
+                path could not consume the parser's functor architecture
+          \item Possible future work: refactoring it to work directly with coq-json and or an adapter
         \end{itemize}
-      \end{alertblock}
+      \end{block}
     \end{column}
   \end{columns}
 
-  \scriptsize Source inspection found executable parser/printer definitions but
-  no theorem connecting them, so this is a concrete reuse path rather than a
-  drop-in end-to-end proof~\citep{LiCoqJson}.
+  % \vspace{0.08cm}
+  % \begin{block}{Concrete generalization}
+  %   \scriptsize
+  %   Keep the one-command \texttt{Jsonifiable} derivation and its generated AST
+  %   law; translate that AST subset into \texttt{coq-json}, then discharge the
+  %   adapter and parser/printer obligations~\citep{LiCoqJson}.
+  % \end{block}
 \end{frame}
 \note{
-  This addresses the reviewer's coq-json suggestion without overstating it as a
-  fully verified round trip. The forward adapter is straightforward on our
-  subset; the theorem and treatment of object order are the real work.
+  Present this as the likely extension, not as a competing design. The accepted
+  artifact used a small project-local AST because its deployment target required
+  CakeML extraction, while the available extraction route did not support the
+  functor structure used by the parser. Source inspection found executable
+  parser/printer definitions in \texttt{coq-json}, but no theorem connecting
+  them; that is a repository audit, not a claim about unpublished results. The
+  remaining proof work also has to make object-order behavior explicit.
 }
 
 \begin{frame}{Where This Sits Among JSON Derivers}
   \scriptsize
-  % TODO: This table is massively crammed together and looks bad on the page. please fix
-  \begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} p{0.22\textwidth} p{0.22\textwidth} X}
-    \toprule
-    System            & User-type automation               & JSON text support            & Generated semantic law                                    \\
-    \midrule
-    \project          & Elpi derives both directions       & Accepted layer is axiomatic  & One-sided AST round trip; conditional after instantiation \\
-    \texttt{coq-json} & Instances are written explicitly   & Rocq parser and printer      & No parser/printer law found in source audit               \\
-    Lean 4            & \texttt{deriving FromJson, ToJson} & Standard JSON infrastructure & No general generated round-trip theorem                   \\
-    OCaml PPX / ATD   & Mature type-driven code generation & Mature Yojson-based tooling  & No kernel-checked theorem                                 \\
-    \bottomrule
-  \end{tabularx}
+  {
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabularx}{\textwidth}{
+      >{\raggedright\arraybackslash\bfseries}p{0.16\textwidth}
+      >{\raggedright\arraybackslash}p{0.24\textwidth}
+      >{\raggedright\arraybackslash}p{0.20\textwidth}
+      >{\raggedright\arraybackslash}X}
+      \toprule
+      System & User-type automation                    & JSON text layer & Generated or checked law \\
+      \midrule
+      \textcolor{good}{\project}
+             & Elpi generates both directions
+             & Project-local; parser law assumed
+             & Generated one-sided AST round trip                                                   \\
+      \texttt{coq-json}
+             & User instances are explicit
+             & Rocq parser and printer
+             & Manual round-trip/compatibility theorem                                              \\
+      Lean 4
+             & \texttt{deriving FromJson, ToJson}
+             & Standard JSON infrastructure
+             & No general law generated with the pair                                               \\
+      OCaml PPX / ATD
+             & Mature type-driven generation
+             & Mature Yojson-based tooling
+             & No kernel-checked generated theorem                                                  \\
+      \bottomrule
+    \end{tabularx}
+  }
 
-  \vspace{0.35cm}
-  \small
-  The distinctive goal is not merely deriving two functions; it is generating a
-  machine-checked relationship between them. The direct precedent is Elpi's
-  derivation of equality procedures and correctness proofs~\citep{Tassi2019Deriving}.
+  \vspace{0.12cm}
+  \begin{block}{Distinctive target}
+    \footnotesize
+    Generate both an encoder and decoder + a machine-checked relationship between them. Elpi's derivation of equality procedures and their correctness proofs is the direct precedent~\citep{Tassi2019Deriving}.
+  \end{block}
 
-  \vspace{0.15cm}
+  \vspace{-0.08cm}
   \scriptsize Sources: Lean JSON APIs~\citep{LeanJson};
   \texttt{ppx\_yojson\_conv}~\citep{PpxYojson}; ATD~\citep{ATD}.
 \end{frame}
@@ -1203,34 +1235,75 @@ Check list_Jsonifiable.
   not a proof that no unpublished theorem exists.
 }
 
-\begin{frame}{Takeaways---and the Workshop Questions}
-  % TODO: Improve the takeaways to have a bit more of the summary stats and messages, etc. it is useful, saves users time in both writing, derivation/interactive mode, and runtime sometimes. Do not complain about the "Honest Boundary"
-  \small
-  \begin{enumerate}
-    \setlength{\itemsep}{0.15em}
-    \item \textbf{Useful core:} one command generates an encoder, decoder,
-          and one-sided round-trip proof for a practical datatype fragment.
-    \item \textbf{Engineering method:} a handwritten baseline plus small
-          LLM-proposed Elpi variants, accepted through Rocq tests, checked
-          generated proofs, and measurements. The final artifact derives
-          81/153 eligible standard-library inputs at interactive scale.
-    \item \textbf{Honest boundary:} the accepted artifact does not establish
-          an axiom-free text-level result; ``certified'' stops earlier than
-          the title suggests.
-  \end{enumerate}
-
-  \vspace{0.05cm}
-  \begin{block}{Discussion}
-    Compose with existing JSON infrastructure? Path-aware errors?
-    Dependent data?
+\begin{frame}{Takeaways and Questions}
+  \begin{exampleblock}{The Good}
+    \begin{itemize}
+      \item Elpi can be used to generate JSON (de)serialization functions and proofs
+      \item It is performant and usable: median derivation time of 35 ms; extracted code performance parity with handwritten Rocq functions
+    \end{itemize}
+  \end{exampleblock}
+  \begin{alertblock}{The Bad}
+    \begin{itemize}
+      \item Many parts of the Stdlib are still not covered (full nested support, dependent constructors, etc.)
+      \item The lack of \texttt{JSON\_\{to,from\}\_string} methods is not optimal
+    \end{itemize}
+  \end{alertblock}
+  \begin{block}{Questions}
+    A \texttt{coq-json} backend? Path-aware errors? What would make \emph{you} use a tool like this? Exploration into if LLMs can reliably optimize Elpi code?
   \end{block}
-  \begin{center}
-    \url{https://github.com/ku-sldg/rocq-json}
-  \end{center}
+  % \begin{columns}[T,onlytextwidth]
+  %   \begin{column}{0.32\textwidth}
+  %     \begin{exampleblock}{Less handwritten work}
+  %       \centering
+  %       {\Large\bfseries \(1 \longrightarrow 4\)}\par
+  %       \scriptsize One command yields an encoder, decoder, proof, and
+  %       registered instance.
+  %     \end{exampleblock}
+  %   \end{column}
+  %   \begin{column}{0.31\textwidth}
+  %     \begin{block}{Interactive derivation}
+  %       \centering
+  %       {\Large\bfseries 81/153}\par
+  %       \scriptsize Eligible Corelib + Stdlib declarations; 35\,ms median,
+  %       61\,ms mean.
+  %     \end{block}
+  %   \end{column}
+  %   \begin{column}{0.31\textwidth}
+  %     \begin{exampleblock}{Runtime sanity check}
+  %       \centering
+  %       {\Large\bfseries 6/6}\par
+  %       \scriptsize Extracted cases at parity or faster than handwritten Rocq
+  %       baselines in this run.
+  %     \end{exampleblock}
+  %   \end{column}
+  % \end{columns}
+
+  % \vspace{0.15cm}
+  % \begin{block}{Engineering lesson}
+  %   \footnotesize
+  %   Start from a handwritten contract and working deriver; let an LLM propose
+  %   small Elpi perturbations; retain them only when Rocq regression and stress
+  %   tests, generated proof closure, applicability, and timings all pass.
+  % \end{block}
+
+  % \vspace{0.05cm}
+  % \begin{block}{Workshop questions}
+  %   \footnotesize
+  %   A \texttt{coq-json} text backend? Path-aware errors? Indexed and dependent
+  %   data?
+  % \end{block}
+  % \vspace{-0.10cm}
+  % \begin{center}
+  %   \url{https://github.com/ku-sldg/rocq-json}
+  % \end{center}
 \end{frame}
 \note{
-  Finish in roughly 30 seconds and leave the questions visible. For 25 minutes,
-  cut slides 4, 8, 20, and 25; presenting every main slide needs roughly 28 minutes.
+  Finish in roughly 45 seconds. The three cards summarize three kinds of time
+  saved: less code and proof writing, interactive-scale derivation, and no
+  observed runtime penalty in the six measured cases. Keep the runtime claim
+  narrow: these are microbenchmarks, not a general dominance result. Then leave
+  the extension questions visible. For 25 minutes, cut slides 4, 8, 20, and 25;
+  presenting every main slide needs roughly 28 minutes.
 }
 
 \appendix
