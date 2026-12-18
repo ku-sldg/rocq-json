@@ -1,1 +1,1 @@
-From RocqJSON Require Export JSON.
+From RocqJSON Require Export JSON JSON_Canonical.
